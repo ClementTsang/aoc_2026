@@ -1,0 +1,27 @@
+{
+  "name": "Dyalog APL Dev Container",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": ".."
+  },
+  "overrideCommand": false,
+  "runArgs": [
+    "-i",
+    "-t"
+  ],
+  "remoteUser": "vscode",
+  // "forwardPorts": [8888],
+  "portsAttributes": {
+    // "8888": { "label": "RIDE Web", "onAutoForward": "notify" }
+  },
+  "containerEnv": {
+    // "RIDE_INIT": "http:*:8888"
+  },
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "terminal.integrated.defaultProfile.linux": "bash"
+      }
+    }
+  }
+}
