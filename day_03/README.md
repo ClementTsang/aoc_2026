@@ -10,7 +10,7 @@ died in 2020, and was officially "terminated" a few years later -
 
 > The EMO is scheduling a termination review on behalf of the project team, the project lead who has declared that in his opinion the project failed its transition to Eclipse and the community gave up.
 
-Er, well then. Surprisingly, great documentation and tooling though.
+Er, well then. Still has [good documentation](https://web.mit.edu/ceylon_v1.3.3/ceylon-1.3.3/doc/en/spec/html_single/) and [tooling](https://hub.docker.com/u/ceylon/) though at the very least.
 
 As for the problem itself, it wasn't too hard today. I say that despite me flailing
 around part two for a while because my head can't do geometry when it comes to translating
