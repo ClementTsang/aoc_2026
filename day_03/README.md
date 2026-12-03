@@ -2,10 +2,11 @@
 
 Today's day is C... and I can't do C, C++, C#, etc., so today is Ceylon! I was
 going to do Carbon but it was such a pain to set up and use that I just gave up
-and looked for another language...
+and looked for another language :/
 
-This one was kinda weird, this is a kind of... abandoned language? Seems like
-died in 2020, and was officially "terminated"...? [The wording is kinda sad:](https://projects.eclipse.org/projects/technology.ceylon/reviews/termination-review)
+This one was kinda weird - it's... an abandoned language apparently? Seems like it
+died in 2020, and was officially "terminated" a few years later -
+[the wording is honestly kinda sad](https://projects.eclipse.org/projects/technology.ceylon/reviews/termination-review):
 
 > The EMO is scheduling a termination review on behalf of the project team, the project lead who has declared that in his opinion the project failed its transition to Eclipse and the community gave up.
 
@@ -13,9 +14,9 @@ Er, well then. Surprisingly, great documentation and tooling though.
 
 As for the problem itself, it wasn't too hard today. I say that despite me flailing
 around part two for a while because my head can't do geometry when it comes to translating
-`dx` and `dy` to the other corners. I would blame it being like 1 AM but to be frank
-I would probably still flail around for a while trying various combinations even at more
-normal hours :/
+`dx` and `dy` to the other corners. I would blame it being like 1 AM but to be
+perfectly honest I would probably still flail around for a while trying various
+combinations even at more normal hours so ¯\\(°\_o)/¯
 
 ...it was also after I did today that I realized I could have done something like Closure or
 (technically) Common Lisp. Oh well. For next time I guess.
