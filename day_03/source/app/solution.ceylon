@@ -19,8 +19,8 @@ void partOne() {
     variable Integer answer = 0;
 
     // Fairly boring solution - find a corner, find the opposing corner
-    // in the same column, use the X-distance to find the other two corners
-    // and see if they exist. Voila.
+    // in the same row, use the delta of x coords to find the other two corners
+    // and see if they exist (since it's a square). Voila.
     for (i in 0..(height - 1)) {
         for (j in 0..(width - 1)) {
             assert(exists curr = grid.get(i)?.get(j));
