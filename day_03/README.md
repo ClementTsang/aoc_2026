@@ -18,8 +18,14 @@ around part two for a while because my head can't do geometry when it comes to t
 perfectly honest I would probably still flail around for a while trying various
 combinations even at more normal hours so ¯\\(°\_o)/¯
 
-...it was also after I did today that I realized I could have done something like Closure or
-(technically) Common Lisp. Oh well. For next time I guess.
+...it was also after I did today that I realized I could have done something
+like Closure or (technically) Common Lisp. Oh well. For next time I guess.
+
+---
+
+I've also included Python solutions - one was my initial stab at it, and
+the other is me finally learning how the heck to use complex numbers to
+do rotations.
 
 ## Running
 
