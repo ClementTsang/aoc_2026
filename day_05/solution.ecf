@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<system xmlns="http://eiffel.com" name="solution">
+	<target name="solution">
+		<root class="SOLUTION" feature="make"/>
+		<library name="base" location="$ISE_LIBRARY\library\base\base.ecf"/>
+		<cluster name="root_cluster" location=".\" recursive="true"/>
+	</target>
+</system>
