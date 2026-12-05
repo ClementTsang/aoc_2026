@@ -14,7 +14,7 @@ See each solution directory's README for how to run that day's solution.
 
 | **Day**                                        | **Link to Solution** | **Language**                                                      |
 | ---------------------------------------------- | -------------------- | ----------------------------------------------------------------- |
-| [Day 1](https://adventofcode.com/2026/day/1)   | [01](./day_01)       | [Dyalog APL](https://www.dyalog.com/)                             |
+| [Day 1](https://adventofcode.com/2026/day/1)   | [01](./day_01)       | [APL (Dyalog)](https://www.dyalog.com/)                           |
 | [Day 2](https://adventofcode.com/2026/day/2)   | [02](./day_02)       | [BQN](https://mlochbaum.github.io/BQN/)                           |
 | [Day 3](https://adventofcode.com/2026/day/3)   | [03](./day_03)       | [Ceylon](https://projects.eclipse.org/projects/technology.ceylon) |
 | [Day 4](https://adventofcode.com/2026/day/4)   | [04](./day_04)       | [D](https://dlang.org/)                                           |
