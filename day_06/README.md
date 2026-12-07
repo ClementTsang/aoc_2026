@@ -30,9 +30,9 @@ are pretty good! I didn't have much issue around figuring out how to run it or
 looking up language specs, which is always awesome to see when doing challenges like
 this.
 
-Also shoutout to [this post on doing AoC 2022 in Futhark](https://futhark-lang.org/blog/2022-12-25-reflections-on-advent-of-code.html),
+Also shoutout to [this post from the creator of Futhark on doing AoC 2022 in the language](https://futhark-lang.org/blog/2022-12-25-reflections-on-advent-of-code.html),
 as it was really useful for figuring out stuff like "how the hell do I even read
-inputs", because fun fact, you cannot pass raw strings to Futhark.
+inputs", because fun fact, you cannot pass raw strings to Futhark. It's also a good read if you want to see someone who actually knows how to use the language (；´∀｀)
 
 ## Running
 
