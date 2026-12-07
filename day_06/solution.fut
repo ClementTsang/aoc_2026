@@ -89,8 +89,6 @@ def get_instructions [n] (input: [n]u8) : []instruction =
            let idx = binary_search initial_sorted_instructions id
            let base = if idx != -1 then initial_sorted_instructions[idx].children else []
            let valid_base = filter (!= -1) base
-
-           -- Grab any reverse edges pointing to `id`
            let rev = map (.1) (filter (\(c, _) -> c == id) reverse_edges)
            let all_nbrs = sort_and_dedup (valid_base ++ rev)
            in { id = id
