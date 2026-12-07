@@ -1,22 +1,323 @@
+import argv
+import gleam/dict.{type Dict}
+import gleam/int
 import gleam/io
-import gleam/list
+import gleam/list.{Continue, Stop}
+import gleam/option.{type Option, None, Some}
+import gleam/result
+import gleam/set
+import gleam/string
+import simplifile
 
-type Charlist
+type Instruction {
+  Absolute(x: Int, y: Int)
+  Relative(dx: Int, dy: Int, where: String)
+  Between(a: String, b: String)
+}
 
-@external(erlang, "init", "get_plain_arguments")
-fn get_raw_args() -> List(Charlist)
+fn read_lines(file_path: String) -> Result(List(String), simplifile.FileError) {
+  use content <- result.try(simplifile.read(from: file_path))
 
-@external(erlang, "unicode", "characters_to_binary")
-fn charlist_to_string(chars: Charlist) -> String
+  let lines =
+    content
+    |> string.trim_end
+    |> string.split("\n")
 
-fn get_args() -> List(String) {
-  get_raw_args()
-  |> list.map(charlist_to_string)
+  Ok(lines)
+}
+
+fn parse_instructions(lines: List(String)) -> Dict(String, List(Instruction)) {
+  let instructions =
+    list.fold(lines, dict.new(), fn(current_instructions, line) {
+      let res = case
+        line
+        |> string.split(on: " ")
+        |> list.flat_map(string.split(_, on: ","))
+      {
+        [name, "is", "at", x, y] -> {
+          Some(#(
+            name,
+            Absolute(
+              x: x |> int.parse |> result.unwrap(-1),
+              y: y |> int.parse |> result.unwrap(-1),
+            ),
+          ))
+        }
+        [name, "is", dx, dy, "from", where] -> {
+          Some(#(
+            name,
+            Relative(
+              dx: dx |> int.parse |> result.unwrap(-1),
+              dy: dy |> int.parse |> result.unwrap(-1),
+              where: where,
+            ),
+          ))
+        }
+        [name, "is", "between", a, "and", b] -> {
+          Some(#(name, Between(a, b)))
+        }
+        _ -> None
+      }
+
+      case res {
+        Some(#(name, to_add)) -> {
+          dict.upsert(current_instructions, name, fn(existing) {
+            case existing {
+              Some(items) -> [to_add, ..items]
+              None -> [to_add]
+            }
+          })
+        }
+        None -> current_instructions
+      }
+    })
+
+  instructions
+}
+
+fn search(
+  current: String,
+  instructions: Dict(String, List(Instruction)),
+) -> Option(#(Int, Int)) {
+  case dict.get(instructions, current) {
+    Error(_) -> None
+    Ok(current_entry) -> {
+      current_entry
+      |> list.fold_until(None, fn(_, inst) {
+        case inst {
+          Absolute(x, y) -> {
+            Stop(Some(#(x, y)))
+          }
+          Relative(dx, dy, where) -> {
+            case search(where, instructions) {
+              None -> Continue(None)
+              Some(#(x, y)) -> Stop(Some(#(x + dx, y + dy)))
+            }
+          }
+          Between(a, b) -> {
+            case search(a, instructions), search(b, instructions) {
+              Some(#(ax, ay)), Some(#(bx, by)) -> {
+                let x = { ax + bx } / 2
+                let y = { ay + by } / 2
+                Stop(Some(#(x, y)))
+              }
+              _, _ -> Continue(None)
+            }
+          }
+        }
+      })
+    }
+  }
+}
+
+fn swap_at(items: List(a), i: Int, j: Int) -> List(a) {
+  let elem_i = get_at(items, i)
+  let elem_j = get_at(items, j)
+
+  case elem_i, elem_j {
+    Ok(val_i), Ok(val_j) ->
+      list.index_map(items, fn(item, idx) {
+        case idx {
+          _ if idx == i -> val_j
+          _ if idx == j -> val_i
+          _ -> item
+        }
+      })
+    _, _ -> items
+  }
+}
+
+fn get_at(items: List(a), index: Int) -> Result(a, Nil) {
+  items
+  |> list.drop(index)
+  |> list.first
+}
+
+fn gaussian_elimination(a_matrix: List(List(Int)), b: List(Int)) -> List(Int) {
+  let rows = list.length(b)
+  let cols = list.length(list.first(a_matrix) |> result.unwrap([]))
+
+  let initial_m_matrix: List(List(Int)) =
+    list.map2(a_matrix, b, fn(i: List(Int), j: Int) { list.append(i, [j]) })
+
+  let #(pivot_row, pivots, m_matrix) =
+    list.fold_until(
+      int.range(from: cols, to: -1, with: [], run: list.prepend),
+      #(0, [], initial_m_matrix),
+      fn(acc, col) {
+        let #(pivot_row, pivots, m_matrix) = acc
+        // There's no if statements... :/
+        case pivot_row {
+          pivot_row if pivot_row >= rows -> Stop(#(pivot_row, pivots, m_matrix))
+          _ -> {
+            let best_index =
+              m_matrix
+              |> list.drop(pivot_row)
+              |> list.take(rows - pivot_row)
+              |> list.map(fn(r) {
+                list.max(r, int.compare) |> result.unwrap(-1)
+              })
+              |> list.max(int.compare)
+              |> result.unwrap(-1)
+
+            let to_check =
+              get_at(m_matrix, best_index)
+              |> result.unwrap([])
+              |> get_at(col)
+              |> result.unwrap(-1)
+            let abs = int.absolute_value(to_check)
+            case abs {
+              abs if abs <= 0 -> Continue(#(pivot_row, pivots, m_matrix))
+              _ -> {
+                let swapped_m_matrix = swap_at(m_matrix, pivot_row, best_index)
+                let new_pivots = list.append(pivots, [#(pivot_row, col)])
+
+                let new_m_matrix =
+                  list.index_map(swapped_m_matrix, fn(m_row, i) {
+                    case i {
+                      i if { i >= pivot_row + 1 && i < rows } -> {
+                        let a =
+                          get_at(swapped_m_matrix, i)
+                          |> result.unwrap([])
+                          |> get_at(col)
+                          |> result.unwrap(-1)
+                        let b =
+                          get_at(swapped_m_matrix, pivot_row)
+                          |> result.unwrap([])
+                          |> get_at(col)
+                          |> result.unwrap(-1)
+
+                        let factor = {
+                          a / b
+                        }
+
+                        list.index_map(m_row, fn(m_cell, j) {
+                          case j {
+                            j if { j >= col && j <= cols } -> {
+                              let j_cell =
+                                get_at(swapped_m_matrix, pivot_row)
+                                |> result.unwrap([])
+                                |> get_at(j)
+                                |> result.unwrap(-1)
+                              m_cell - factor * j_cell
+                            }
+                            _ -> {
+                              m_cell
+                            }
+                          }
+                        })
+                      }
+                      _ -> {
+                        m_row
+                      }
+                    }
+                  })
+
+                Continue(#(pivot_row + 1, new_pivots, new_m_matrix))
+              }
+            }
+          }
+        }
+      },
+    )
+
+  let x =
+    pivots
+    |> list.fold_right(list.repeat(0, cols), fn(acc, pivot) {
+      let #(r, c) = pivot
+
+      let sum_ax =
+        m_matrix
+        |> get_at(r)
+        |> result.unwrap([])
+        |> list.index_map(fn(cell, j) {
+          case j {
+            j if { j >= c + 1 && j < cols } -> {
+              cell * { get_at(acc, j) |> result.unwrap(0) }
+            }
+            _ -> cell
+          }
+        })
+        |> list.fold(from: 0, with: fn(acc, x) { acc + x })
+
+      let m_r_cols =
+        m_matrix
+        |> get_at(r)
+        |> result.unwrap([])
+        |> get_at(cols)
+        |> result.unwrap(0)
+      let m_r_c =
+        m_matrix
+        |> get_at(r)
+        |> result.unwrap([])
+        |> get_at(c)
+        |> result.unwrap(0)
+
+      acc
+      |> list.index_map(fn(curr_x, i) {
+        case i {
+          i if i == c -> { m_r_cols - sum_ax } / m_r_c
+          _ -> curr_x
+        }
+      })
+    })
+
+  x
+}
+
+fn find_tricky_target(
+  target: String,
+  instructions: Dict(String, List(Instruction)),
+) -> #(Int, Int) {
+  // We just do Gaussian elimination to solve this :/
+  //
+  // Oh jeez how do I do this in gleam with no mutations ugh
+
+  let variable_set =
+    instructions
+    |> dict.fold(set.new(), fn(acc, val, inst_list) {
+      let with_val = set.insert(acc, val)
+      inst_list
+      |> list.fold(with_val, fn(acc, inst) {
+        case inst {
+          Absolute(_, _) -> acc
+          Relative(_, _, where) -> set.insert(acc, where)
+          Between(a, b) -> acc |> set.insert(a) |> set.insert(b)
+        }
+      })
+    })
+
+  let rows = set.size(variable_set)
+
+  #(0, 0)
+}
+
+fn part_one(instructions: Dict(String, List(Instruction))) {
+  case search("SHOVEL", instructions) {
+    Some(#(x, y)) ->
+      io.println("Part 1: " <> int.to_string(x) <> "," <> int.to_string(y))
+    _ -> Nil
+  }
+}
+
+fn part_two(instructions: Dict(String, List(Instruction))) {
+  let #(x, y) = find_tricky_target("X", instructions)
+  io.println("Part 2: " <> int.to_string(x) <> "," <> int.to_string(y))
 }
 
 pub fn main() {
-  case get_args() {
-    [name, ..] -> io.println("Hello, " <> name <> "!")
-    [] -> io.println("Hello, World! (Pass a name as an argument)")
+  let file_path = case argv.load().arguments {
+    [file_path] -> file_path
+    _ -> "input.txt"
+  }
+
+  case read_lines(file_path) {
+    Ok(lines) -> {
+      let instructions = parse_instructions(lines)
+
+      part_one(instructions)
+      part_two(instructions)
+    }
+    Error(err) -> io.println_error("Error: " <> simplifile.describe_error(err))
   }
 }
