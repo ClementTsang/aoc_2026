@@ -1,6 +1,6 @@
 # Day 06
 
-Today's language of choice is [Futhark](https://futhark-lang.org/).
+Today's language of choice is F, for [Futhark](https://futhark-lang.org/)!
 
 Let's first talk about the problem though - the problem was _hard_, dang.
 I guess it was a weekend problem but the one before didn't seem that bad...
@@ -36,7 +36,7 @@ inputs", because fun fact, you cannot pass raw strings to Futhark.
 
 ## Running
 
-The provided `run.sh` will automatically build and run a FutHark
+The provided `run.sh` will automatically build and run a Futhark
 Dockerfile if necessary:
 
 ```bash
