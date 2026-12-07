@@ -1,2 +1,5 @@
 *.py -linguist-detectable
 *.sh -linguist-detectable
+Dockerfile -linguist-detectable
+
+
