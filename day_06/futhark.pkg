@@ -1,0 +1,4 @@
+require {
+  github.com/diku-dk/sorts 0.7.3 #b2b6f8803d36650cdc08bcd68432005915bb8e57
+  github.com/diku-dk/segmented 0.5.3 #c96450f95a1e43e0906366a1dab45cb18220a643
+}

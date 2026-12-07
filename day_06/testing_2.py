@@ -77,7 +77,7 @@ def part_two():
             graph[int(id)].add(int(l))
             graph[int(l)].add(int(id))
 
-    # Basically, find the corners, then solve a linear system of eqeuations.
+    # Basically, find the corners, then solve a linear system of equations.
     corners = [point for point in graph if len(graph[point]) == 2]
     anchors = [(1, (47, 30)), (2, (29, 59)), (3, (56, 35))]
 
