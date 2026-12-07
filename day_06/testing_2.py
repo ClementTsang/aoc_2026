@@ -2,9 +2,8 @@
 
 import sys
 from collections import defaultdict, deque
-from typing import Dict, List, Set, Tuple
+from typing import Dict, List, Set
 
-sys.setrecursionlimit(100000)
 FILE = sys.argv[1] if len(sys.argv) > 1 else "input.txt"
 
 
@@ -140,5 +139,5 @@ def part_two():
     print(f"Part 2: {y},{x}")
 
 
-# part_one()
+part_one()
 part_two()
