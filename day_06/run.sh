@@ -17,7 +17,7 @@ docker run --rm -v "$(pwd):/app" -w /app futhark pkg sync
 
 # The python script here converts a text file into binary such that
 # futhark can read it.
-docker run --rm -v "$(pwd):/app" -w /app futhark fmt solution.fut
+# docker run --rm -v "$(pwd):/app" -w /app futhark fmt solution.fut
 docker run --rm -v "$(pwd):/app" -w /app futhark c solution.fut
 cat "$FILE" | python txt2fut.py | ./solution
 [[ -f "./solution" ]] && rm ./solution
