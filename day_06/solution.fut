@@ -3,7 +3,7 @@ import "lib/github.com/diku-dk/sorts/merge_sort"
 import "lib/github.com/diku-dk/segmented/segmented"
 
 -- This is kind of cheating but I know from the input that
--- there is going to be more than 10 lights. We'll initialize
+-- there is not going to be more than 10 lights. We'll initialize
 -- these to all -1 as a sentinel value.
 type instruction = {id: i64, children: [10]i64}
 
