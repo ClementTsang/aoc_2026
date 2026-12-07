@@ -38,10 +38,8 @@ def binary_search [n] (nodes: [n]instruction) (target: i64) : i64 =
           else -1
 
 def line_to_instruction (line: []u8) : instruction =
-  -- Oh my god this sucks I regret this.
   -- So I need to basically crawl until I see the '-', then
   -- parse that. THEN I need to repeat this for every comma.
-
   let dash_index = (find_indices '-' line)[0]
   let comma_indices = find_indices ',' line
   let id = parse_i64 line[0:dash_index]
@@ -72,9 +70,9 @@ def get_instructions [n] (input: [n]u8) : []instruction =
   let ends = tabulate (k + 1) (\i -> if i == k then m else newline_indices[i])
   let initial_instructions = map2 (\start end -> line_to_instruction trimmed[start:end]) starts ends
   let initial_sorted_instructions = merge_sort (\a b -> a.id <= b.id) initial_instructions
+
   -- But wait - we actually also need to iterate a SECOND time, because
   -- we need to add all pairs!
-
   let expanded_node_list: []i64 =
     expand (\i -> 1 + length i.children)
            (\i j -> if j == 0 then i.id else i.children[j - 1])
@@ -91,6 +89,7 @@ def get_instructions [n] (input: [n]u8) : []instruction =
            let idx = binary_search initial_sorted_instructions id
            let base = if idx != -1 then initial_sorted_instructions[idx].children else []
            let valid_base = filter (!= -1) base
+
            -- Grab any reverse edges pointing to `id`
            let rev = map (.1) (filter (\(c, _) -> c == id) reverse_edges)
            let all_nbrs = sort_and_dedup (valid_base ++ rev)
@@ -117,6 +116,7 @@ def bfs [n] (adjacency_matrix: [n][10]i64) (start_idx: i64) (end_idx: i64) : i64
         scatter (replicate n false) raw_next (map (\_ -> true) raw_next)
       let to_visit_next =
         filter (\i -> in_next[i]) (iota n)
+
       -- We're basically shuffling.
       -- See https://futhark-lang.org/examples/gather-and-scatter.html for
       -- more info on how this works!
@@ -163,6 +163,7 @@ def part_two (instructions: []instruction) : (i64, i64) =
                in a.1.0 + a.1.1 - (bfs adjacency_matrix start_idx end_idx))
             anchors
       in if all (== results[0]) results then (i + 1, corner_index) else (i + 1, curr)
+
   let (_, top_right_corner_index) =
     loop (i, curr) = (0, -1)
     while i < length corner_indices && curr == -1 do
@@ -174,6 +175,7 @@ def part_two (instructions: []instruction) : (i64, i64) =
                in a.1.1 - a.1.0 + (bfs adjacency_matrix start_idx end_idx))
             anchors
       in if all (== results[0]) results then (i + 1, corner_index) else (i + 1, curr)
+
   -- We then want to solve for the system of equations:
   -- tl_x + tl_y = x + y - distance(tl, pt)
   -- tr_x - tr_y = x - y + distance(tr, pt)
@@ -181,6 +183,7 @@ def part_two (instructions: []instruction) : (i64, i64) =
   let one_index = binary_search instructions 1
   let tl = (30 + 47) - bfs adjacency_matrix top_left_corner_index one_index
   let tr = (30 - 47) + bfs adjacency_matrix top_right_corner_index one_index
+
   -- So, if we want to solve for top left coords:
   let d = bfs adjacency_matrix top_left_corner_index top_right_corner_index
   let tl_x = (tl + tr - d) / 2
@@ -188,6 +191,7 @@ def part_two (instructions: []instruction) : (i64, i64) =
   -- Now top-right:
   let tr_y = tl_y
   let tr_x = tl_x + d
+
   -- Now solve for 2026. We get the distance of it with the top-left
   -- and top-right coords. We then know that, like we mentioned earlier,
   -- that tl_x + tl_y = x + y - distance(tl, pt) - so we can thus determine that
@@ -197,6 +201,7 @@ def part_two (instructions: []instruction) : (i64, i64) =
   let goal_index = binary_search instructions 2026
   let tl_distance = bfs adjacency_matrix top_left_corner_index goal_index
   let tr_distance = bfs adjacency_matrix top_right_corner_index goal_index
+
   -- x = tr_x - tr_y - tr_distance + y
   -- y = tl_distance + tl_x + tl_y - x
   -- = tl_distance + tl_x + tl_y - (tr_x - tr_y - tr_distance + y)
