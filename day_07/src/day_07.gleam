@@ -150,15 +150,20 @@ fn gaussian_elimination(a_matrix: List(List(Int)), b: List(Int)) -> List(Int) {
         case pivot_row {
           pivot_row if pivot_row >= rows -> Stop(#(pivot_row, pivots, m_matrix))
           _ -> {
-            let best_index =
-              m_matrix
-              |> list.drop(pivot_row)
-              |> list.take(rows - pivot_row)
-              |> list.map(fn(r) {
-                list.max(r, int.compare) |> result.unwrap(-1)
-              })
-              |> list.max(int.compare)
-              |> result.unwrap(-1)
+            let #(best_offset, _) =
+              list.index_fold(
+                m_matrix |> list.drop(pivot_row),
+                #(0, 0),
+                fn(acc, row, offset) {
+                  let val = get_at(row, col) |> result.unwrap(-1)
+                  let abs_val = int.absolute_value(val)
+                  case abs_val > acc.1 {
+                    True -> #(offset, abs_val)
+                    False -> acc
+                  }
+                },
+              )
+            let best_index = pivot_row + best_offset
 
             let to_check =
               get_at(m_matrix, best_index)
@@ -191,12 +196,15 @@ fn gaussian_elimination(a_matrix: List(List(Int)), b: List(Int)) -> List(Int) {
                           a / b
                         }
 
+                        let pivot_row_data =
+                          get_at(swapped_m_matrix, pivot_row)
+                          |> result.unwrap([])
+
                         list.index_map(m_row, fn(m_cell, j) {
                           case j >= col && j <= cols {
                             True -> {
                               let j_cell =
-                                get_at(swapped_m_matrix, pivot_row)
-                                |> result.unwrap([])
+                                pivot_row_data
                                 |> get_at(j)
                                 |> result.unwrap(-1)
                               m_cell - factor * j_cell
@@ -225,11 +233,13 @@ fn gaussian_elimination(a_matrix: List(List(Int)), b: List(Int)) -> List(Int) {
     pivots
     |> list.fold_right(list.repeat(0, cols), fn(acc, pivot) {
       let #(r, c) = pivot
-
-      let sum_ax =
+      let m_matrix_r =
         m_matrix
         |> get_at(r)
         |> result.unwrap([])
+
+      let sum_ax =
+        m_matrix_r
         |> list.index_map(fn(cell, j) {
           case j >= c + 1 && j < cols {
             True -> {
@@ -241,15 +251,11 @@ fn gaussian_elimination(a_matrix: List(List(Int)), b: List(Int)) -> List(Int) {
         |> list.fold(from: 0, with: fn(acc, x) { acc + x })
 
       let m_r_cols =
-        m_matrix
-        |> get_at(r)
-        |> result.unwrap([])
+        m_matrix_r
         |> get_at(cols)
         |> result.unwrap(0)
       let m_r_c =
-        m_matrix
-        |> get_at(r)
-        |> result.unwrap([])
+        m_matrix_r
         |> get_at(c)
         |> result.unwrap(0)
 
