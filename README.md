@@ -21,7 +21,7 @@ See each solution directory's README for how to run that day's solution.
 | [Day 5](https://adventofcode.com/2026/day/5)   | [05](./day_05)       | [Eiffel](https://www.eiffel.org/)                                 |
 | [Day 6](https://adventofcode.com/2026/day/6)   | [06](./day_06)       | [Futhark](https://futhark-lang.org/)                              |
 | [Day 7](https://adventofcode.com/2026/day/7)   | [07](./day_07)       | [Gleam](https://gleam.run/)                                       |
-| [Day 8](https://adventofcode.com/2026/day/8)   | [08](./day_08)       | TBD                                                               |
+| [Day 8](https://adventofcode.com/2026/day/8)   | [08](./day_08)       | [Hack](https://hacklang.org/)                                     |
 | [Day 9](https://adventofcode.com/2026/day/9)   | [09](./day_09)       | TBD                                                               |
 | [Day 10](https://adventofcode.com/2026/day/10) | [10](./day_10)       | TBD                                                               |
 | [Day 11](https://adventofcode.com/2026/day/11) | [11](./day_11)       | TBD                                                               |
