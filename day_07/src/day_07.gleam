@@ -140,7 +140,7 @@ fn gaussian_elimination(a_matrix: List(List(Int)), b: List(Int)) -> List(Int) {
   let initial_m_matrix: List(List(Int)) =
     list.map2(a_matrix, b, fn(i: List(Int), j: Int) { list.append(i, [j]) })
 
-  let #(pivot_row, pivots, m_matrix) =
+  let #(_, pivots, m_matrix) =
     list.fold_until(
       int.range(from: cols, to: -1, with: [], run: list.prepend),
       #(0, [], initial_m_matrix),
@@ -174,8 +174,8 @@ fn gaussian_elimination(a_matrix: List(List(Int)), b: List(Int)) -> List(Int) {
 
                 let new_m_matrix =
                   list.index_map(swapped_m_matrix, fn(m_row, i) {
-                    case i {
-                      i if { i >= pivot_row + 1 && i < rows } -> {
+                    case i >= pivot_row + 1 && i < rows {
+                      True -> {
                         let a =
                           get_at(swapped_m_matrix, i)
                           |> result.unwrap([])
@@ -192,8 +192,8 @@ fn gaussian_elimination(a_matrix: List(List(Int)), b: List(Int)) -> List(Int) {
                         }
 
                         list.index_map(m_row, fn(m_cell, j) {
-                          case j {
-                            j if { j >= col && j <= cols } -> {
+                          case j >= col && j <= cols {
+                            True -> {
                               let j_cell =
                                 get_at(swapped_m_matrix, pivot_row)
                                 |> result.unwrap([])
@@ -231,11 +231,11 @@ fn gaussian_elimination(a_matrix: List(List(Int)), b: List(Int)) -> List(Int) {
         |> get_at(r)
         |> result.unwrap([])
         |> list.index_map(fn(cell, j) {
-          case j {
-            j if { j >= c + 1 && j < cols } -> {
+          case j >= c + 1 && j < cols {
+            True -> {
               cell * { get_at(acc, j) |> result.unwrap(0) }
             }
-            _ -> cell
+            False -> cell
           }
         })
         |> list.fold(from: 0, with: fn(acc, x) { acc + x })
@@ -255,8 +255,8 @@ fn gaussian_elimination(a_matrix: List(List(Int)), b: List(Int)) -> List(Int) {
 
       acc
       |> list.index_map(fn(curr_x, i) {
-        case i {
-          i if i == c -> { m_r_cols - sum_ax } / m_r_c
+        case i == c {
+          True -> { m_r_cols - sum_ax } / m_r_c
           _ -> curr_x
         }
       })
@@ -287,9 +287,101 @@ fn find_tricky_target(
       })
     })
 
-  let rows = set.size(variable_set)
+  let variables = set.to_list(variable_set)
+  let num_rows = list.length(variables)
 
-  #(0, 0)
+  // We want to map the variable names -> index for easy lookup
+  // when we initialize our matrix.
+  let var_indices =
+    variables
+    |> list.index_map(fn(item, index) { #(item, index) })
+    |> dict.from_list
+
+  let #(a_matrix, b_x, b_y) =
+    dict.fold(instructions, #([], [], []), fn(acc, val, instruction_list) {
+      let #(a_matrix, b_x, b_y) = acc
+
+      let #(a_matrix_tmp, b_x_tmp, b_y_tmp) =
+        list.fold(instruction_list, #([], [], []), fn(inner_acc, instruction) {
+          let #(a_matrix_tmp, b_x_tmp, b_y_tmp) = inner_acc
+          case instruction {
+            Absolute(x, y) -> {
+              let val_index = var_indices |> dict.get(val) |> result.unwrap(-1)
+              let row =
+                list.repeat(0, num_rows)
+                |> list.index_map(fn(item, i) {
+                  case i {
+                    _ if i == val_index -> 1
+                    _ -> item
+                  }
+                })
+
+              #(
+                list.append(a_matrix_tmp, [row]),
+                list.append(b_x_tmp, [x]),
+                list.append(b_y_tmp, [y]),
+              )
+            }
+            Relative(dx, dy, where) -> {
+              let val_index = var_indices |> dict.get(val) |> result.unwrap(-1)
+              let where_index =
+                var_indices |> dict.get(where) |> result.unwrap(-1)
+              let row =
+                list.repeat(0, num_rows)
+                |> list.index_map(fn(item, i) {
+                  case i {
+                    _ if i == val_index -> 1
+                    _ if i == where_index -> -1
+                    _ -> item
+                  }
+                })
+
+              #(
+                list.append(a_matrix_tmp, [row]),
+                list.append(b_x_tmp, [dx]),
+                list.append(b_y_tmp, [dy]),
+              )
+            }
+            Between(a, b) -> {
+              let val_index = var_indices |> dict.get(val) |> result.unwrap(-1)
+              let a_index = var_indices |> dict.get(a) |> result.unwrap(-1)
+              let b_index = var_indices |> dict.get(b) |> result.unwrap(-1)
+              let row =
+                list.repeat(0, num_rows)
+                |> list.index_map(fn(item, i) {
+                  case i {
+                    _ if i == val_index -> 2
+                    _ if i == a_index -> -1
+                    _ if i == b_index -> -1
+                    _ -> item
+                  }
+                })
+
+              #(
+                list.append(a_matrix_tmp, [row]),
+                list.append(b_x_tmp, [0]),
+                list.append(b_y_tmp, [0]),
+              )
+            }
+          }
+        })
+
+      #(
+        list.append(a_matrix, a_matrix_tmp),
+        list.append(b_x, b_x_tmp),
+        list.append(b_y, b_y_tmp),
+      )
+    })
+
+  let solved_x = gaussian_elimination(a_matrix, b_x)
+  let solved_y = gaussian_elimination(a_matrix, b_y)
+
+  let target_index = var_indices |> dict.get(target) |> result.unwrap(-1)
+
+  let x = solved_x |> get_at(target_index) |> result.unwrap(-1)
+  let y = solved_y |> get_at(target_index) |> result.unwrap(-1)
+
+  #(x, y)
 }
 
 fn part_one(instructions: Dict(String, List(Instruction))) {
