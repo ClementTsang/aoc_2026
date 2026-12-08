@@ -16,6 +16,32 @@ final class PasswordSettings {
 }
 
 function find_char(int $index, string $seed): string {
+  // My first thought was there was some cycle, since it almost
+  // felt like there was a slow/fast pattern somewhere... but no lol.
+  // I also stared at the test inputs for some pattern but nope.
+  //
+  // TL;DR use triangular numbers, we're growing by 1, 2, 3... etc.
+  // The nth triangular number is equal to n(n+1) / 2. We can
+  // also get the step something is added using the triangular root.
+  // More info: https://en.wikipedia.org/wiki/Triangular_number
+  //
+  // To better illustrate what's happening (when accounting for 0-index):
+  // step 0: take 1 character from 0..1, store it in seed_len + 1..seed_len + 2
+  // step 1: take 2 characters from 1..3, store it in seed_len + 2..seed_len + 4
+  // step 2: take 3 characters from 2..5, store it in seed_len + 4..seed_len + 7
+  // step 3: take 4 characters from 3..7, store it in seed_len + 7..seed_len + 11
+  // ...
+  // So, the mapping for step `n` is [n..(2n + 1)] -> [(seed_len + (n * (n + 1)) / 2 + 1)..(seed_len + (n * (n + 1)) / 2 + 1 + n)]
+  // But wait! This doesn't account for the reverse step! Since the _entire_ string is reversed,
+  // that means it's more like:
+  // [2n..(n - 1)] -> [(seed_len + (n * (n + 1)) / 2 + 1)..(seed_len + (n * (n + 1)) / 2 + 1 + n)]
+  //
+  // So:
+  // [2n..(n - 1)] -> [(seed_len + (n * (n + 1)) / 2 + 1)..(seed_len + (n * (n + 1)) / 2 + 1 + n)]
+  // for step `n`, `n` is zero-indexed. Or in other words,
+  // for some index, offset in row `n` by `o`, then:
+  // index = seed_len + (n * (n + 1)) / 2 + 1 + o = 2n - o
+
   $seed_len = Str\length($seed);
   if ($index < $seed_len) {
     return Str\slice($seed, $index, 1);
@@ -68,34 +94,8 @@ async function part_one(PasswordSettings $settings): Awaitable<void> {
 
 async function part_two(PasswordSettings $settings): Awaitable<void> {
   $security_iterations = 100000000000000;
-
-  // My first thought was there was some cycle, since it almost
-  // felt like there was a slow/fast pattern somewhere... but no lol.
-  // I also stared at the test inputs for some pattern but nope.
-  //
-  // TL;DR use triangular numbers, we're growing by 1, 2, 3... etc.
-  // The nth triangular number is equal to n(n+1) / 2. We can
-  // also get the step something is added using the triangular root.
-  // More info: https://en.wikipedia.org/wiki/Triangular_number
-  //
-  // To better illustrate what's happening (when accounting for 0-index):
-  // step 0: take 1 character from 0..1, store it in seed_len + 1..seed_len + 2
-  // step 1: take 2 characters from 1..3, store it in seed_len + 2..seed_len + 4
-  // step 2: take 3 characters from 2..5, store it in seed_len + 4..seed_len + 7
-  // step 3: take 4 characters from 3..7, store it in seed_len + 7..seed_len + 11
-  // ...
-  // So, the mapping for step `n` is [n..(2n + 1)] -> [(seed_len + (n * (n + 1)) / 2 + 1)..(seed_len + (n * (n + 1)) / 2 + 1 + n)]
-  // But wait! This doesn't account for the reverse step! Since the _entire_ string is reversed,
-  // that means it's more like:
-  // [2n..(n + 1)] -> [(seed_len + (n * (n + 1)) / 2 + 1)..(seed_len + (n * (n + 1)) / 2 + 1 + n)]
-  //
-  // So:
-  // [2n..(n + 1)] -> [(seed_len + (n * (n + 1)) / 2 + 1)..(seed_len + (n * (n + 1)) / 2 + 1 + n)]
-  // for step `n`, `n` is zero-indexed. Or in other words,
-  // for some index, offset in row `n` by `o`, then:
-  // index = seed_len + (n * (n + 1)) / 2 + 1 + o = 2n - o
-
   $password = "";
+
   for ($i = 0; $i < $settings->length; $i++) {
     $password = $password.
       find_char(

@@ -79,10 +79,10 @@ def part_two():
     # So, the mapping for step `n` is [n..(2n + 1)] -> [(seed_len + (n * (n + 1)) / 2 + 1)..(seed_len + (n * (n + 1)) / 2 + 1 + n)]
     # But wait! This doesn't account for the reverse step! Since the _entire_ string is reversed,
     # that means it's more like:
-    # [2n..(n + 1)] -> [(seed_len + (n * (n + 1)) / 2 + 1)..(seed_len + (n * (n + 1)) / 2 + 1 + n)]
+    # [2n..(n - 1)] -> [(seed_len + (n * (n + 1)) / 2 + 1)..(seed_len + (n * (n + 1)) / 2 + 1 + n)]
     #
     # So:
-    # [2n..(n + 1)] -> [(seed_len + (n * (n + 1)) / 2 + 1)..(seed_len + (n * (n + 1)) / 2 + 1 + n)]
+    # [2n..(n - 1)] -> [(seed_len + (n * (n + 1)) / 2 + 1)..(seed_len + (n * (n + 1)) / 2 + 1 + n)]
     # for step `n`, `n` is zero-indexed. Or in other words,
     # for some index, offset in row `n` by `o`, then:
     # index = seed_len + (n * (n + 1)) / 2 + 1 + o = 2n - o
