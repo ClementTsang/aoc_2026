@@ -6,7 +6,7 @@ FILE="${1:-input.txt}"
 
 if ! docker image inspect "futhark" > /dev/null 2>&1; then
     echo "Building futhark docker image..."
-    docker build -t bqn .
+    docker build -t futhark .
 fi
 
 # I pull in a sort library because oh my god I'm not writing this from scratch
