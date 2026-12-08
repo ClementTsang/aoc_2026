@@ -1,5 +1,6 @@
 import argv
 import gleam/dict.{type Dict}
+import gleam/float
 import gleam/int
 import gleam/io
 import gleam/list.{Continue, Stop}
@@ -26,49 +27,44 @@ fn read_lines(file_path: String) -> Result(List(String), simplifile.FileError) {
   Ok(lines)
 }
 
-fn parse_instructions(lines: List(String)) -> Dict(String, List(Instruction)) {
+fn parse_instructions(
+  lines: List(String),
+) -> Result(Dict(String, List(Instruction)), Nil) {
   let instructions =
-    list.fold(lines, dict.new(), fn(current_instructions, line) {
+    list.fold(lines, Ok(dict.new()), fn(current_instructions, line) {
       let res = case
         line
         |> string.split(on: " ")
         |> list.flat_map(string.split(_, on: ","))
       {
         [name, "is", "at", x, y] -> {
-          Some(#(
-            name,
-            Absolute(
-              x: x |> int.parse |> result.unwrap(-1),
-              y: y |> int.parse |> result.unwrap(-1),
-            ),
-          ))
+          use x <- result.try(x |> int.parse)
+          use y <- result.try(y |> int.parse)
+          Ok(#(name, Absolute(x, y)))
         }
         [name, "is", dx, dy, "from", where] -> {
-          Some(#(
-            name,
-            Relative(
-              dx: dx |> int.parse |> result.unwrap(-1),
-              dy: dy |> int.parse |> result.unwrap(-1),
-              where: where,
-            ),
-          ))
+          use dx <- result.try(dx |> int.parse)
+          use dy <- result.try(dy |> int.parse)
+          Ok(#(name, Relative(dx, dy, where: where)))
         }
         [name, "is", "between", a, "and", b] -> {
-          Some(#(name, Between(a, b)))
+          Ok(#(name, Between(a, b)))
         }
-        _ -> None
+        _ -> Error(Nil)
       }
 
-      case res {
-        Some(#(name, to_add)) -> {
-          dict.upsert(current_instructions, name, fn(existing) {
-            case existing {
-              Some(items) -> [to_add, ..items]
-              None -> [to_add]
-            }
-          })
+      case res, current_instructions {
+        Ok(#(name, to_add)), Ok(current_instructions) -> {
+          Ok(
+            dict.upsert(current_instructions, name, fn(existing) {
+              case existing {
+                Some(items) -> [to_add, ..items]
+                None -> [to_add]
+              }
+            }),
+          )
         }
-        None -> current_instructions
+        _, _ -> Error(Nil)
       }
     })
 
@@ -133,12 +129,25 @@ fn get_at(items: List(a), index: Int) -> Result(a, Nil) {
   |> list.first
 }
 
-fn gaussian_elimination(a_matrix: List(List(Int)), b: List(Int)) -> List(Int) {
+fn gaussian_elimination(
+  a_matrix: List(List(Int)),
+  b: List(Int),
+) -> List(Float) {
   let rows = list.length(b)
   let cols = list.length(list.first(a_matrix) |> result.unwrap([]))
 
-  let initial_m_matrix: List(List(Int)) =
-    list.map2(a_matrix, b, fn(i: List(Int), j: Int) { list.append(i, [j]) })
+  // Convert matrices to floats
+  let a_matrix =
+    a_matrix
+    |> list.map(fn(row) {
+      row
+      |> list.map(fn(cell) { int.to_float(cell) })
+    })
+
+  let b = b |> list.map(fn(cell) { int.to_float(cell) })
+
+  let initial_m_matrix: List(List(Float)) =
+    list.map2(a_matrix, b, fn(i, j) { list.append(i, [j]) })
 
   let #(_, pivots, m_matrix) =
     list.fold_until(
@@ -153,11 +162,11 @@ fn gaussian_elimination(a_matrix: List(List(Int)), b: List(Int)) -> List(Int) {
             let #(best_offset, _) =
               list.index_fold(
                 m_matrix |> list.drop(pivot_row),
-                #(0, 0),
+                #(0, 0.0),
                 fn(acc, row, offset) {
-                  let val = get_at(row, col) |> result.unwrap(-1)
-                  let abs_val = int.absolute_value(val)
-                  case abs_val > acc.1 {
+                  let val = get_at(row, col) |> result.unwrap(-1.0)
+                  let abs_val = float.absolute_value(val)
+                  case abs_val >. acc.1 {
                     True -> #(offset, abs_val)
                     False -> acc
                   }
@@ -169,10 +178,10 @@ fn gaussian_elimination(a_matrix: List(List(Int)), b: List(Int)) -> List(Int) {
               get_at(m_matrix, best_index)
               |> result.unwrap([])
               |> get_at(col)
-              |> result.unwrap(-1)
-            let abs = int.absolute_value(to_check)
+              |> result.unwrap(-1.0)
+            let abs = float.absolute_value(to_check)
             case abs {
-              abs if abs <= 0 -> Continue(#(pivot_row, pivots, m_matrix))
+              abs if abs <=. 0.0 -> Continue(#(pivot_row, pivots, m_matrix))
               _ -> {
                 let swapped_m_matrix = swap_at(m_matrix, pivot_row, best_index)
                 let new_pivots = list.append(pivots, [#(pivot_row, col)])
@@ -185,15 +194,15 @@ fn gaussian_elimination(a_matrix: List(List(Int)), b: List(Int)) -> List(Int) {
                           get_at(swapped_m_matrix, i)
                           |> result.unwrap([])
                           |> get_at(col)
-                          |> result.unwrap(-1)
+                          |> result.unwrap(-1.0)
                         let b =
                           get_at(swapped_m_matrix, pivot_row)
                           |> result.unwrap([])
                           |> get_at(col)
-                          |> result.unwrap(-1)
+                          |> result.unwrap(-1.0)
 
                         let factor = {
-                          a / b
+                          a /. b
                         }
 
                         let pivot_row_data =
@@ -206,8 +215,8 @@ fn gaussian_elimination(a_matrix: List(List(Int)), b: List(Int)) -> List(Int) {
                               let j_cell =
                                 pivot_row_data
                                 |> get_at(j)
-                                |> result.unwrap(-1)
-                              m_cell - factor * j_cell
+                                |> result.unwrap(-1.0)
+                              m_cell -. factor *. j_cell
                             }
                             _ -> {
                               m_cell
@@ -231,7 +240,7 @@ fn gaussian_elimination(a_matrix: List(List(Int)), b: List(Int)) -> List(Int) {
 
   let x =
     pivots
-    |> list.fold_right(list.repeat(0, cols), fn(acc, pivot) {
+    |> list.fold_right(list.repeat(0.0, cols), fn(acc, pivot) {
       let #(r, c) = pivot
       let m_matrix_r =
         m_matrix
@@ -243,26 +252,26 @@ fn gaussian_elimination(a_matrix: List(List(Int)), b: List(Int)) -> List(Int) {
         |> list.index_map(fn(cell, j) {
           case j >= c + 1 && j < cols {
             True -> {
-              cell * { get_at(acc, j) |> result.unwrap(0) }
+              cell *. { get_at(acc, j) |> result.unwrap(0.0) }
             }
-            False -> cell
+            False -> 0.0
           }
         })
-        |> list.fold(from: 0, with: fn(acc, x) { acc + x })
+        |> list.fold(from: 0.0, with: fn(acc, x) { acc +. x })
 
       let m_r_cols =
         m_matrix_r
         |> get_at(cols)
-        |> result.unwrap(0)
+        |> result.unwrap(0.0)
       let m_r_c =
         m_matrix_r
         |> get_at(c)
-        |> result.unwrap(0)
+        |> result.unwrap(0.0)
 
       acc
       |> list.index_map(fn(curr_x, i) {
         case i == c {
-          True -> { m_r_cols - sum_ax } / m_r_c
+          True -> { m_r_cols -. sum_ax } /. m_r_c
           _ -> curr_x
         }
       })
@@ -384,8 +393,10 @@ fn find_tricky_target(
 
   let target_index = var_indices |> dict.get(target) |> result.unwrap(-1)
 
-  let x = solved_x |> get_at(target_index) |> result.unwrap(-1)
-  let y = solved_y |> get_at(target_index) |> result.unwrap(-1)
+  let x =
+    solved_x |> get_at(target_index) |> result.unwrap(-1.0) |> float.truncate
+  let y =
+    solved_y |> get_at(target_index) |> result.unwrap(-1.0) |> float.truncate
 
   #(x, y)
 }
@@ -411,10 +422,13 @@ pub fn main() {
 
   case read_lines(file_path) {
     Ok(lines) -> {
-      let instructions = parse_instructions(lines)
-
-      part_one(instructions)
-      part_two(instructions)
+      case parse_instructions(lines) {
+        Ok(instructions) -> {
+          part_one(instructions)
+          part_two(instructions)
+        }
+        Error(_) -> io.println_error("Error parsing instructions")
+      }
     }
     Error(err) -> io.println_error("Error: " <> simplifile.describe_error(err))
   }
