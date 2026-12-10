@@ -226,7 +226,7 @@ def part_two():
                 if c == "@":
                     _, end = bfs(map, (i, j))
                     # Note: YOU WANT DISTANCES TO THE END. NOT START.
-                    # THIS IS WHAT 3 HOURS OF DEBUGGING LOOKS LIKE AHHHHHHHHHHHHH
+                    # THIS IS WHAT 2 HOURS OF DEBUGGING LOOKS LIKE AHHHHHHHHHHHHH
                     distances, _ = dijkstra(map, end)
                     if distances is None:
                         raise ValueError("DIJKSTRA NONE WHAT")
