@@ -3,7 +3,7 @@
 import sys
 from dataclasses import dataclass
 from enum import Enum
-from typing import List
+from typing import List, Set, Tuple
 
 sys.setrecursionlimit(100000)
 FILE = sys.argv[1] if len(sys.argv) > 1 else "input.txt"
@@ -224,293 +224,248 @@ def prefill_maze(maze: List[List[str]]):
                 maze[i + 1][-1] = "7"
 
 
-def candidate_shapes(cell: Cell):
-    current = (cell.up, cell.down, cell.left, cell.right)
-    result = []
-
-    for shape in ("|", "-", "F", "7", "L", "J"):
-        candidate = str_to_cell(shape)
-        proposed = (candidate.up, candidate.down, candidate.left, candidate.right)
-
-        if all(
-            known == State.Unknown or known == value
-            for known, value in zip(current, proposed)
-        ):
-            result.append(shape)
-
-    return result
+DIRECTIONS = (
+    ("up", -1, 0, "down"),
+    ("down", 1, 0, "up"),
+    ("left", 0, -1, "right"),
+    ("right", 0, 1, "left"),
+)
 
 
-def record_cell_state(maze_state, undo_log, y, x):
+def get_unknown_and_guaranteed_paths(
+    maze_state: List[List[Cell]], y: int, x: int
+) -> Tuple[List, List] | None:
+    """
+    For a given coordinate in the maze, check the neighbours for whether
+    it must connect with the cell as there's an existing connection through
+    the shared edge, or whether it could potentially serve as a connection
+    as both sides are unknown, and thus could be explored.
+    """
+
     cell = maze_state[y][x]
-    undo_log.append((y, x, Cell(cell.up, cell.down, cell.left, cell.right)))
+    forced_exits = []
+    open_exits = []
 
+    for side, dy, dx, opposite_side in DIRECTIONS:
+        cell_side = getattr(cell, side)
+        ny, nx = (y + dy, x + dx)
+        neighbour = get2(maze_state, ny, nx)
 
-def rollback_maze_state(maze_state, undo_log, mark):
-    while len(undo_log) > mark:
-        y, x, previous = undo_log.pop()
-        maze_state[y][x] = previous
-
-
-class LoopTracker:
-    DIRECTIONS = (
-        ("up", -1, 0, "down", 0),
-        ("down", 1, 0, "up", 1),
-        ("left", 0, -1, "right", 2),
-        ("right", 0, 1, "left", 3),
-    )
-
-    def __init__(self, height, width, expected_size):
-        self.width = width
-        self.expected_size = expected_size
-        self.parent = list(range(height * width))
-        self.size = [1] * (height * width)
-        self.history = []
-
-    def find(self, node):
-        while self.parent[node] != node:
-            node = self.parent[node]
-        return node
-
-    def add_edge(self, first, second):
-        first_root = self.find(first)
-        second_root = self.find(second)
-
-        if first_root == second_root:
-            return self.size[first_root] != self.expected_size
-
-        if self.size[first_root] < self.size[second_root]:
-            first_root, second_root = second_root, first_root
-
-        self.history.append(
-            (second_root, first_root, self.size[first_root])
-        )
-        self.parent[second_root] = first_root
-        self.size[first_root] += self.size[second_root]
-        return False
-
-    def snapshot(self):
-        return len(self.history)
-
-    def rollback(self, snapshot):
-        while len(self.history) > snapshot:
-            child, root, old_size = self.history.pop()
-            self.parent[child] = child
-            self.size[root] = old_size
-
-    def initialize(self, maze_state):
-        for y, row in enumerate(maze_state):
-            for x, cell in enumerate(row):
-                for side, dy, dx, opposite_side, _ in self.DIRECTIONS:
-                    value = getattr(cell, side)
-                    ny, nx = y + dy, x + dx
-                    neighbor = get2(maze_state, ny, nx)
-
-                    if neighbor is None:
-                        if value == State.Yes:
-                            return False
-                        continue
-
-                    opposite_value = getattr(neighbor, opposite_side)
-                    if (
-                        value != State.Unknown
-                        and opposite_value != State.Unknown
-                        and value != opposite_value
-                    ):
-                        return False
-
-                    if (dy > 0 or dx > 0) and value == State.Yes:
-                        if opposite_value == State.Yes and self.add_edge(
-                            y * self.width + x, ny * self.width + nx
-                        ):
-                            return False
-
-        return True
-
-    def observe_cell(self, maze_state, y, x, before):
-        cell = maze_state[y][x]
-
-        for side, dy, dx, opposite_side, index in self.DIRECTIONS:
-            value = getattr(cell, side)
-            ny, nx = y + dy, x + dx
-            neighbor = get2(maze_state, ny, nx)
-
-            if neighbor is None:
-                if value == State.Yes:
-                    return False
-                continue
-
-            opposite_value = getattr(neighbor, opposite_side)
-            if (
-                value != State.Unknown
-                and opposite_value != State.Unknown
-                and value != opposite_value
-            ):
-                return False
-
-            if (
-                before[index] != State.Yes
-                and value == State.Yes
-                and opposite_value == State.Yes
-                and self.add_edge(y * self.width + x, ny * self.width + nx)
-            ):
-                return False
-
-        return True
-
-
-def set_cell_side(maze_state, undo_log, i, j, side, value):
-    cell = maze_state[i][j]
-    if getattr(cell, side) == value:
-        return False
-
-    if undo_log is not None:
-        record_cell_state(maze_state, undo_log, i, j)
-    setattr(cell, side, value)
-    return True
-
-
-def try_solve_maze_state(maze_state, undo_log=None, loop_tracker=None):
-    height = len(maze_state)
-    width = len(maze_state[0])
-
-    while True:
-        changes = 0
-        for i in range(height):
-            for j in range(width):
-                curr = maze_state[i][j]
-                before = (curr.up, curr.down, curr.left, curr.right)
-                if curr.num_unknowns() > 0 and (
-                    curr.num_no() == 2 or curr.num_yes() == 2
-                ):
-                    if undo_log is not None:
-                        record_cell_state(maze_state, undo_log, i, j)
-                    maze_state[i][j] = solve_cell(curr)
-                    changes += 1
-                elif curr.num_unknowns() > 0:
-                    if curr.up == State.Unknown:
-                        top = get2(maze_state, i - 1, j)
-                        if top is None:
-                            changes += set_cell_side(
-                                maze_state, undo_log, i, j, "up", State.No
-                            )
-                        elif top.down != State.Unknown:
-                            changes += set_cell_side(
-                                maze_state, undo_log, i, j, "up", top.down
-                            )
-
-                    if curr.down == State.Unknown:
-                        bottom = get2(maze_state, i + 1, j)
-                        if bottom is None:
-                            changes += set_cell_side(
-                                maze_state, undo_log, i, j, "down", State.No
-                            )
-                        elif bottom.up != State.Unknown:
-                            changes += set_cell_side(
-                                maze_state, undo_log, i, j, "down", bottom.up
-                            )
-
-                    if curr.left == State.Unknown:
-                        left = get2(maze_state, i, j - 1)
-                        if left is None:
-                            changes += set_cell_side(
-                                maze_state, undo_log, i, j, "left", State.No
-                            )
-                        elif left.right != State.Unknown:
-                            changes += set_cell_side(
-                                maze_state, undo_log, i, j, "left", left.right
-                            )
-
-                    if curr.right == State.Unknown:
-                        right = get2(maze_state, i, j + 1)
-                        if right is None:
-                            changes += set_cell_side(
-                                maze_state, undo_log, i, j, "right", State.No
-                            )
-                        elif right.left != State.Unknown:
-                            changes += set_cell_side(
-                                maze_state, undo_log, i, j, "right", right.left
-                            )
-
-                if loop_tracker is not None and not loop_tracker.observe_cell(
-                    maze_state, i, j, before
-                ):
-                    return False
-
-        if changes == 0:
-            return maze_state
-
-
-def search_maze_state(maze_state, should_have_seen, undo_log, loop_tracker):
-    entry_mark = len(undo_log)
-    loop_mark = loop_tracker.snapshot()
-
-    if try_solve_maze_state(maze_state, undo_log, loop_tracker) is False:
-        rollback_maze_state(maze_state, undo_log, entry_mark)
-        loop_tracker.rollback(loop_mark)
-        return False
-
-    branch_y = -1
-    branch_x = -1
-    branch_candidates = None
-
-    for i, row in enumerate(maze_state):
-        for j, cell in enumerate(row):
-            if cell.num_unknowns() == 0:
-                continue
-
-            candidates = candidate_shapes(cell)
-            if not candidates:
-                rollback_maze_state(maze_state, undo_log, entry_mark)
-                loop_tracker.rollback(loop_mark)
-                return False
-
-            if branch_candidates is None or len(candidates) < len(branch_candidates):
-                branch_y = i
-                branch_x = j
-                branch_candidates = candidates
-                if len(branch_candidates) == 1:
-                    break
-        if branch_candidates is not None and len(branch_candidates) == 1:
-            break
-
-    if branch_candidates is None:
-        if verify_finished_maze(maze_state, should_have_seen):
-            return True
-        rollback_maze_state(maze_state, undo_log, entry_mark)
-        loop_tracker.rollback(loop_mark)
-        return False
-
-    for shape in branch_candidates:
-        branch_mark = len(undo_log)
-        branch_loop_mark = loop_tracker.snapshot()
-        before = (
-            maze_state[branch_y][branch_x].up,
-            maze_state[branch_y][branch_x].down,
-            maze_state[branch_y][branch_x].left,
-            maze_state[branch_y][branch_x].right,
-        )
-        record_cell_state(maze_state, undo_log, branch_y, branch_x)
-        maze_state[branch_y][branch_x] = str_to_cell(shape)
-
-        if not loop_tracker.observe_cell(
-            maze_state, branch_y, branch_x, before
-        ):
-            rollback_maze_state(maze_state, undo_log, branch_mark)
-            loop_tracker.rollback(branch_loop_mark)
+        if neighbour is None:
+            if cell_side == State.Yes:
+                return None
             continue
 
-        if search_maze_state(
-            maze_state, should_have_seen, undo_log, loop_tracker
+        matching_neighbour_value = getattr(neighbour, opposite_side)
+        if (
+            cell_side != State.Unknown
+            and matching_neighbour_value != State.Unknown
+            and cell_side != matching_neighbour_value
         ):
-            return True
+            return None
 
-        rollback_maze_state(maze_state, undo_log, branch_mark)
-        loop_tracker.rollback(branch_loop_mark)
+        if cell_side == State.Yes or matching_neighbour_value == State.Yes:
+            # Basically, if the shared edge is a Yes, then there must be a connection.
+            forced_exits.append(side)
+        elif cell_side == State.Unknown and matching_neighbour_value == State.Unknown:
+            # Otherwise, if it's unknown on either side, it _might_ be a connection later
+            # that we can walk to.
+            open_exits.append(side)
 
-    rollback_maze_state(maze_state, undo_log, entry_mark)
-    loop_tracker.rollback(loop_mark)
-    return False
+    return forced_exits, open_exits
+
+
+def try_solve_maze_state(
+    maze_state: List[List[Cell]], fill_all: bool, should_have_seen: int
+) -> List[List[Cell]] | None:
+    height = len(maze_state)
+    width = len(maze_state[0])
+    changes = 0
+
+    unknowns: Set[Tuple[int, int]] = set()
+    to_remove: Set[Tuple[int, int]] = set()
+
+    for i in range(height):
+        for j in range(width):
+            if cell_to_str(maze_state[i][j]) == ".":
+                unknowns.add((i, j))
+
+    while True:
+        for i, j in unknowns:
+            curr = maze_state[i][j]
+            if curr.num_unknowns() > 0 and (curr.num_no() == 2 or curr.num_yes() == 2):
+                maze_state[i][j] = solve_cell(curr)
+                to_remove.add((i, j))
+                changes += 1
+            else:
+                # We want to try to reduce the number of unknowns.
+                # If we can get it down to 2, then we solve. If not,
+                # but we still reduced the unknown count, then that's
+                # still okay, we'll try again next loop.
+                if maze_state[i][j].up == State.Unknown:
+                    top = get2(maze_state, i - 1, j)
+                    if top is None:
+                        maze_state[i][j].up = State.No
+                        changes += 1
+                    elif top.num_unknowns() == 0:
+                        if top.down == State.No:
+                            maze_state[i][j].up = State.No
+                            changes += 1
+                        elif top.down == State.Yes:
+                            maze_state[i][j].up = State.Yes
+                            changes += 1
+
+                if maze_state[i][j].down == State.Unknown:
+                    bottom = get2(maze_state, i + 1, j)
+                    if bottom is None:
+                        maze_state[i][j].down = State.No
+                        changes += 1
+                    elif bottom.num_unknowns() == 0:
+                        if bottom.up == State.No:
+                            maze_state[i][j].down = State.No
+                            changes += 1
+                        elif bottom.up == State.Yes:
+                            maze_state[i][j].down = State.Yes
+                            changes += 1
+
+                if maze_state[i][j].left == State.Unknown:
+                    left = get2(maze_state, i, j - 1)
+                    if left is None:
+                        maze_state[i][j].left = State.No
+                        changes += 1
+                    elif left.num_unknowns() == 0:
+                        if left.right == State.No:
+                            maze_state[i][j].left = State.No
+                            changes += 1
+                        elif left.right == State.Yes:
+                            maze_state[i][j].left = State.Yes
+                            changes += 1
+
+                if maze_state[i][j].right == State.Unknown:
+                    right = get2(maze_state, i, j + 1)
+                    if right is None:
+                        maze_state[i][j].right = State.No
+                        changes += 1
+                    elif right.num_unknowns() == 0:
+                        if right.left == State.No:
+                            maze_state[i][j].right = State.No
+                            changes += 1
+                        elif right.left == State.Yes:
+                            maze_state[i][j].right = State.Yes
+                            changes += 1
+
+            if cell_to_str(maze_state[i][j]) != ".":
+                to_remove.add((i, j))
+
+        if changes == 0:
+            # If fill_all is set (part 2), then we need to fill EVERYTHING, and
+            # the final result must be a loop.
+
+            if not fill_all:
+                return maze_state
+
+            if len(unknowns) == 0:
+                if check_cycle(maze_state, (0, 0), (0, 0), should_have_seen):
+                    return maze_state
+                return None
+
+            # If not, then we still have more to check.
+            # We do some additional post-processing here to try
+            # and narrow things down. What we can do is take a point,
+            # and if it has a confirmed connection and there's more than
+            # one neighbouring unknown spot, check each direction
+            # to see if going there would form a loop - if it does, it's
+            # invalid.
+            for y, x in unknowns:
+                cell = maze_state[y][x]
+                cell_changed = False
+                paths = get_unknown_and_guaranteed_paths(maze_state, y, x)
+                if paths is None:
+                    return None
+
+                unknown_paths, guaranteed_paths = paths
+
+                # If there's 3 or more unknowns, then it's impossible for us to
+                # know at the moment.
+                if len(unknown_paths) > 2:
+                    return None
+
+                # Try setting an unknown side in unknown_paths for the cell
+                # and neighbour where it is valid.
+                for side in unknown_paths:
+                    dy, dx, opposite_side = next(
+                        (dy, dx, opposite_side)
+                        for (direction, dy, dx, opposite_side) in DIRECTIONS
+                        if direction == side
+                    )
+                    neighbour = get2(maze_state, y + dy, x + dx)
+
+                    # Abort if this is hit since that means you ran into a wall :/
+                    if neighbour is None:
+                        return None
+
+                    cell_side = getattr(cell, side)
+                    neighbour_side = getattr(neighbour, opposite_side)
+
+                    if cell_side != State.Yes or neighbour_side != State.Yes:
+                        setattr(cell, side, State.Yes)
+                        setattr(neighbour, opposite_side, State.Yes)
+                        changes += 1
+                        cell_changed = True
+                        break
+
+                if cell_changed or (
+                    len(unknown_paths) != 1 or len(guaranteed_paths) != 2
+                ):
+                    continue
+
+                invalid_directions = []
+                valid_directions = []
+
+                # Starting from the known good path, try to do a walk from
+                # the current cell to the known good cell (in the opposite direction).
+                # If we somehow end up back at the start, then we must have
+                # made a cycle, which is no good... but that's okay, it just
+                # means we now know what _can't_ be right, and we can limit
+                # what trace type can go there!
+                for side in guaranteed_paths:
+                    dy, dx, opposite_side = next(
+                        (dy, dx, opposite_side)
+                        for direction, dy, dx, opposite_side in DIRECTIONS
+                        if direction == side
+                    )
+                    neighbour = (y + dy, x + dx)
+                    if check_cycle(maze_state, (y, x), neighbour):
+                        invalid_directions.append((side, neighbour, opposite_side))
+                    else:
+                        valid_directions.append((side, neighbour, opposite_side))
+
+                if not valid_directions:
+                    continue
+
+                # If it lead to a cycle, it MUST be invalid.
+                for side, neighbour, opposite_side in invalid_directions:
+                    cell = maze_state[y][x]
+                    neighbour = maze_state[neighbour[0]][neighbour[1]]
+                    setattr(cell, side, State.No)
+                    setattr(neighbour, opposite_side, State.No)
+                    changes += 1
+
+                # Likewise, if we did not get a cycle, then our guess
+                # is right, and we can mark this as a valid side! Note
+                # we leave the actual setting of trace value to the next
+                # loop start.
+                if len(valid_directions) == 1:
+                    side, neighbour, opposite_side = valid_directions[0]
+                    cell = maze_state[y][x]
+                    neighbour = maze_state[neighbour[0]][neighbour[1]]
+                    setattr(cell, side, State.Yes)
+                    setattr(neighbour, opposite_side, State.Yes)
+                    changes += 1
+
+        changes = 0
+        unknowns.difference_update(to_remove)
+        to_remove.clear()
 
 
 def fill_maze(
@@ -528,21 +483,7 @@ def fill_maze(
             row.append(str_to_cell(maze[i][j]))
         maze_state.append(row)
 
-    try_solve_maze_state(maze_state)
-
-    if not fill_all:
-        return maze_state
-
-    loop_tracker = LoopTracker(height, width, should_have_seen)
-    if not loop_tracker.initialize(maze_state):
-        return None
-
-    undo_log = []
-    if search_maze_state(
-        maze_state, should_have_seen, undo_log, loop_tracker
-    ):
-        return maze_state
-    return None
+    return try_solve_maze_state(maze_state, fill_all, should_have_seen)
 
 
 def convert_maze_state(maze_state, maze):
@@ -598,72 +539,82 @@ def score_maze(maze) -> int:
     return result
 
 
-def verify_finished_maze(maze_state, should_have_seen):
-    """Just walk the entire maze basically from 0, 0; if it reaches 0, 0 again and walks every non-obstruction, then we must have done it."""
+def check_cycle(maze_state, target, start, required_steps: int | None = None):
+    """
+    Check if there's any loop, walking from start
+    to target using what's known in the state. This makes
+    the assumption that source connects to target;
+    as if so, then walking one more step would mean
+    target goes to source, completing the cycle (note
+    that we don't actually have the target or start
+    complete, so we can't "walk" it yet).
 
-    seen = set()
-    to_visit = [(0, 0)]
+    Note that also, a loop is (in this case) "bad"! It means
+    that the we would form an invalid cycle!
+    """
 
-    # pretty_print_maze(get_maze_from_state(maze_state))
-    # print("---------------------------")
-    # pretty_print_maze_state(maze_state)
-    # print("---------------------------")
+    for _, dy, dx, opposite_side in DIRECTIONS:
+        current = (start[0] + dy, start[1] + dx)
+        if current == target:
+            continue
 
-    while to_visit:
-        y, x = to_visit.pop()
-        seen.add((y, x))
+        cell = get2(maze_state, current[0], current[1])
+        if cell is None or cell_to_str(cell) in (".", "#"):
+            continue
+        if getattr(cell, opposite_side) != State.Yes:
+            continue
 
-        deltas = []
+        previous = start
+        seen = set()
+        steps = 0
+        while True:
+            steps += 1
+            if current == target:
+                if required_steps is not None:
+                    print(f"saw {steps}, should be {required_steps}")
+                    return True
+                else:
+                    return True
+            if current in seen:
+                break
+            seen.add(current)
 
-        match cell_to_str(maze_state[y][x]):
-            case "|":
-                deltas = [(-1, 0), (1, 0)]
-            case "-":
-                deltas = [(0, -1), (0, 1)]
-            case "F":
-                deltas = [(1, 0), (0, 1)]
-            case "7":
-                deltas = [(1, 0), (0, -1)]
-            case "L":
-                deltas = [(-1, 0), (0, 1)]
-            case "J":
-                deltas = [(-1, 0), (0, -1)]
-            case ".":
-                return False
-            case "#":
-                return False
-            case _:
-                raise ValueError(f"invalid maze char")
+            cell = maze_state[current[0]][current[1]]
+            if cell_to_str(cell) in (".", "#"):
+                break
 
-        for dy, dx in deltas:
-            ny, nx = dy + y, dx + x
+            next_position = None
+            for next_side, next_dy, next_dx, next_opposite in DIRECTIONS:
+                if getattr(cell, next_side) != State.Yes:
+                    continue
 
-            if not (
-                ny >= 0 and ny < len(maze_state) and nx >= 0 and nx < len(maze_state[0])
-            ):
-                # It's invalid if this happens, you're walking into a wall.
-                return False
+                candidate = (current[0] + next_dy, current[1] + next_dx)
+                if candidate == previous:
+                    continue
+                if candidate == target:
+                    if required_steps is not None:
+                        # print(f"saw {steps}, required steps is {required_steps}")
+                        return steps + 1 == required_steps
+                    else:
+                        return True
 
-            candidate: Cell = maze_state[ny][nx]
+                next_cell = get2(maze_state, *candidate)
+                if (
+                    next_cell is None
+                    or cell_to_str(next_cell) in (".", "#")
+                    or getattr(next_cell, next_opposite) != State.Yes
+                ):
+                    continue
 
-            # We have to ensure that the direction we're moving is valid.
-            if dy < 0 and candidate.down != State.Yes:
-                # For example, if we're moving up, the candidate cell must accept
-                # us moving up.
-                return False
-            if dy > 0 and candidate.up != State.Yes:
-                return False
-            if dx < 0 and candidate.right != State.Yes:
-                return False
-            if dx > 0 and candidate.left != State.Yes:
-                return False
+                next_position = candidate
+                break
 
-            if (ny, nx) in seen:
-                continue
+            if next_position is None:
+                break
 
-            to_visit.append((ny, nx))
+            previous, current = (current, next_position)
 
-    return len(seen) == should_have_seen
+    return False
 
 
 def part_one():
