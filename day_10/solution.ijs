@@ -31,7 +31,7 @@ push_queue =: 4 : 0
     keys =. get_key"0 x
 
     NB. Extract key for the new item
-    k =. get_key y
+    k =. get_key < y
 
     NB. Binary search where 'k' fits
     idx =. keys I. k
@@ -40,64 +40,82 @@ push_queue =: 4 : 0
 
 NB. Pop the smallest item (returns: popped_item ; remaining_queue)
 pop_queue =: 3 : 0
-    (> 0 { y) ; (1 }. y)
+    (0 {:: y) ; < (}. y)
 )
 
 a_star =: 3 : 0
-    'maze start end h' =. y
+    'maze starts ends h' =. y
+    h =. h 5!:0
     'height width' =. $ maze
 
-    queue =. 0 $ a:
+    queue =. 0$a:
     seen =. ''
 
     NB. Store the estimated cost and estimated cost (f, g, state), where f = g + h
-    queue =. queue push_queue (0 ; 0 ; start)
+    queue =. queue push_queue (0 ; 0 ; starts)
     dirs =. 4 2 $ _1 0  1 0  0 _1  0 1
 
     while. 0 < # queue do.
         'item queue' =. pop_queue queue
-        'f g curr' =. item
+        'f g state' =. item
 
-        if. curr = end do.
-            g return.
+        if. state -: ends do.
+            g
+            return.
         end.
 
-        if. curr e. seen do.
+        if. state e. seen do.
             continue.
         end.
 
-        seen =. seen , curr
-        'y x' =. curr
+        seen =. seen , state
 
         for_d. dirs do.
             'dy dx' =. d
-            ny =. y + dy
-            nx =. x + dx
-            neighbour = y , x
+            new_state =. 0 2 $ 0
 
-            if (ny >= 0) *. (ny < height) *. (nx >= 0) *. (nx < width) do.
-                if ((< ny nx) { maze) = '#' do.
-                    neighbour = ny , nx
+            for_c. state do.
+                'y x' =. c
+                ny =. y + dy
+                nx =. x + dx
+                neighbour =. y , x
+
+                if. (ny >: 0) *. (ny < height) *. (nx >: 0) *. (nx < width) do.
+                    if. -. (((< ny , nx) { maze) = '#') do.
+                        neighbour =. ny , nx
+                    end.
                 end.
+
+                new_state =. new_state , neighbour
+            end.
+
+            if. -. ((< new_state) e. seen) do.
+                f =. g + 1 + (h new_state)
+                queue =. queue push_queue (f ; (g + 1) ; new_state)
             end.
         end.
-
     end.
+
+    -1
 )
 
 part_one =: 3 : 0
     answer =. 1
-    identity =. 0"_ y   NB. For part 1, we can just use a heuristic of 0.
+    identity =: 0"_   NB. For part 1, we can just use a heuristic of 0.
 
     for_maze. y do.
         m =. > maze
         starts =. ($ m) #: I. , m = '@'
         ends =. ($ m) #: I. , m = 'S'
+        distances =. 0
         for_i. i. # starts do.
-            start =. i { starts
-            end =. i { ends
-            a_star m ; start ; end ; identity
+            start =. ,: (i { starts)
+            end =. ,: (i { ends)
+            NB. We have to convert identity into a gerund to pass it.
+            length =. a_star (m ; start ; end ; (identity`''))
+            distances =. distances + (> length)
         end.
+        answer =. answer * distances
     end.
 
     echo 'Part 1: ', ": answer
@@ -106,7 +124,19 @@ part_one =: 3 : 0
 part_two =: 3 : 0
     answer =. 1
 
-    for_m. y do.
+    for_maze. y do.
+        m =. > maze
+        starts =. ($ m) #: I. , m = '@'
+        ends =. ($ m) #: I. , m = 'S'
+        distances =. 0
+        for_i. i. # starts do.
+            start =. ,: (i { starts)
+            end =. ,: (i { ends)
+            NB. We have to convert identity into a gerund to pass it.
+            length =. a_star (m ; start ; end ; (identity`''))
+            distances =. distances + (> length)
+        end.
+        answer =. answer * distances
     end.
 
     echo 'Part 2: ', ": answer
