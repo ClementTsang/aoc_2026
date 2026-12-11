@@ -24,7 +24,7 @@ See each solution directory's README for how to run that day's solution.
 | [Day 8](https://adventofcode.com/2026/day/8)   | [08](./day_08)       | [Hack](https://hacklang.org/)                                     |
 | [Day 9](https://adventofcode.com/2026/day/9)   | [09](./day_09)       | [Idris 2](https://github.com/idris-lang/Idris2)                   |
 | [Day 10](https://adventofcode.com/2026/day/10) | [10](./day_10)       | [J](https://www.jsoftware.com/#/)                                 |
-| [Day 11](https://adventofcode.com/2026/day/11) | [11](./day_11)       | TBD                                                               |
+| [Day 11](https://adventofcode.com/2026/day/11) | [11](./day_11)       | [Koka](https://koka-lang.github.io/)                              |
 | [Day 12](https://adventofcode.com/2026/day/12) | [12](./day_12)       | TBD                                                               |
 
 Note that as usual, [as per Advent of Code guidelines](https://adventofcode.com/2026/about#faq_copying),
