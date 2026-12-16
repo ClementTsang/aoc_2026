@@ -190,11 +190,11 @@ part_one =: 3 : 0
     echo 'Part 1: ', ": answer
 )
 
+NB. I'll be frank I just looked this one up. But this does what I want, which is max of dict values over a list of keys.
 max_distance =: 4 : 0
-  NB. Ensure d is the boxed dictionary and pts is the numeric coordinate list
   if. 0 < L. y do. d =. y [ pts =. x else. d =. x [ pts =. y end.
   if. 0 = #d do. 999999 return. end.
-  keys =. <"1 (_2 ]\ , pts)
+  keys =. <"1 pts
   idxs =. ({."1 d) i. keys
   vals =. ((1 {"1 d) , <999999) {~ idxs
   >./ , > vals
@@ -202,12 +202,13 @@ max_distance =: 4 : 0
 
 part_two =: 3 : 0
     answer =. 1
-    distances =. 0 2 $ a:
-    identity =: 0"_   NB. For part 1, we can just use a heuristic of 0.
 
     for_maze. y do.
         m =. > maze
+        starts =. ($ m) #: I. , m = '@'
         ends =. ($ m) #: I. , m = 'S'
+
+        distances =. 0 2 $ a:
 
         for_i. i. # ends do.
             end =. (i { ends)
@@ -218,17 +219,10 @@ part_two =: 3 : 0
                 distances =. (key ; value) set_dict distances
             end.
         end.
-    end.
 
-    part_two_heuristic =: distances & max_distance
-
-    for_maze. y do.
-        m =. > maze
-        starts =. ($ m) #: I. , m = '@'
-        ends =. ($ m) #: I. , m = 'S'
+        part_two_heuristic =: distances & max_distance
 
         length =. a_star (m ; starts ; ends ; (part_two_heuristic`''))
-        echo length
         answer =. answer * length
     end.
 
