@@ -25,22 +25,61 @@ get_mazes =: 3 : 0
 get_key =: 3 : '> 0 { y'
 
 push_queue =: 4 : 0
-    if. 0 = # x do. , < y return. end.
+    queue =. x , < y
+    child =. # x
 
-    NB. Extract keys for all current items
-    keys =. get_key"0 x
+    while. child > 0 do.
+        parent =. <. (child - 1) % 2
+        if. (> get_key (parent { queue)) <: (> get_key (child { queue)) do.
+            break.
+        end.
 
-    NB. Extract key for the new item
-    k =. get_key < y
+        parent_item =. parent { queue
+        child_item =. child { queue
+        queue =. child_item parent } queue
+        queue =. parent_item child } queue
+        child =. parent
+    end.
 
-    NB. Binary search where 'k' fits
-    idx =. keys I. k
-    (idx {. x) , (< y) , (idx }. x)
+    queue
 )
 
-NB. Pop the smallest item (returns: popped_item ; remaining_queue)
 pop_queue =: 3 : 0
-    (0 {:: y) ; < (}. y)
+    root =. 0 {:: y
+    last =. ((# y) - 1) { y
+    queue =. }: y
+
+    if. 0 = # queue do.
+        root ; < queue
+        return.
+    end.
+
+    queue =. last 0 } queue
+    parent =. 0
+    count =. # queue
+
+    while. ((2 * parent) + 1) < count do.
+        child =. (2 * parent) + 1
+        right =. child + 1
+
+        if. right < count do.
+            if. (> get_key (right { queue)) < (> get_key (child { queue)) do.
+                child =. right
+            end.
+        end.
+
+        if. (> get_key (parent { queue)) <: (> get_key (child { queue)) do.
+            break.
+        end.
+
+        parent_item =. parent { queue
+        child_item =. child { queue
+        queue =. child_item parent } queue
+        queue =. parent_item child } queue
+        parent =. child
+    end.
+
+    root ; < queue
 )
 
 set_dict =: 4 : 0
@@ -118,8 +157,8 @@ a_star =: 3 : 0
     -1
 )
 
-
-NB. Similar to above but I return distances; I need this for part 2 where I need to track all distances from end.
+NB. Similar to above but I return distances;
+NB. I need this for part 2 where I need to track all distances from end.
 dijkstra_distances =: 3 : 0
     'maze start' =. y
     'height width' =. $ maze
@@ -190,7 +229,8 @@ part_one =: 3 : 0
     echo 'Part 1: ', ": answer
 )
 
-NB. I'll be frank I just looked this one up. But this does what I want, which is max of dict values over a list of keys.
+NB. I'll be frank I just looked this one up and copy-pasted it.
+NB. But this does what I want, which is max of dict values over a list of keys.
 max_distance =: 4 : 0
   if. 0 < L. y do. d =. y [ pts =. x else. d =. x [ pts =. y end.
   if. 0 = #d do. 999999 return. end.
