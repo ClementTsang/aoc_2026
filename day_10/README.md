@@ -8,7 +8,7 @@ test inputs was actually not too bad - Dijkstra/A\* aren't that complicated to w
 and was actually pretty satisfying. However, there are no sets or queues, so I had to initially
 implement them myself - and those were _so_ slow that part 2 would not finish reasonably fast for the
 actual inputs, which sucked (it wasn't blowing up in memory either, it was just slow). It ended
-up taking me a while to figure that out.
+up taking me a while to figure that out (and even then it's still slow as heck).
 
 J was also really interesting in how it treats data. Parsing the maze was awesome, it literally
 just works and just gives you a matrix easily. The concepts of boxing weren't too weird to me either.
